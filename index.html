@@ -148,6 +148,10 @@ header{position:relative;display:flex;align-items:center;gap:11px;height:64px;pa
 .ti{flex:none;font-style:normal}
 .ti.d{width:var(--trait-dot);height:var(--trait-dot);border-radius:50%;box-shadow:0 0 0 1.5px rgba(74,42,14,.55)}
 .ti.e{font-size:var(--trait-emo);line-height:1}
+/* билетик категории-цвета (PRT-25): имя, под ним кружок цвета; светлым (белый, жёлтый) — тонкая тёмная обводка */
+.tc{display:inline-flex;flex-direction:column;align-items:center;gap:var(--trait-du-gap,3px);max-width:100%}
+.ti.du{width:var(--trait-du,11px);height:var(--trait-du,11px);border-radius:50%;box-shadow:0 1px 0 rgba(74,42,14,.25)}
+.ti.du.lt{box-shadow:0 0 0 1.5px rgba(74,42,14,.8),0 1px 0 rgba(74,42,14,.25)}
 .emo{font-size:30px;line-height:1}
 #bufp .emo{font-size:26px}
 .slot.bump{animation:bump .22s ease-out}
@@ -577,6 +581,7 @@ footer{display:flex;gap:14px;justify-content:center;padding:6px 16px calc(14px +
 .mech-pic.trait .tk{position:relative;padding:10px 18px;border-radius:12px;background:linear-gradient(180deg,var(--gold-hi),var(--gold));box-shadow:inset 0 0 0 1.5px var(--gold-edge),0 3px 0 var(--gold-edge)}
 .mech-pic.trait .tk .lbl{font-size:20px}
 .mech-pic.trait .tk .ti.d{width:14px;height:14px}
+.mech-pic.trait .tk .ti.du{width:16px;height:16px}
 .mech-pic.trait .tp{display:flex;gap:8px}
 .mech-pic.trait .tp span{width:52px;height:52px;font-size:32px;border-radius:12px;box-shadow:inset 0 0 0 2px var(--tile-edge),0 3px 0 var(--tile-edge)}
 .card-o .tag.trait{color:var(--gold-ink);background:var(--gold)}
@@ -81285,7 +81290,7 @@ const CFG = {
   FOV: 30,               // поле зрения камеры, град
   FIT: 0.92,             // доля кадра, которую занимает фигура при стартовом повороте
   YAW0: 0.62, PITCH0: 0.42, PITCH_MAX: 1.3,   // стартовый поворот и предел наклона, рад (предел действует только при PITCH_FREE = false)
-  PITCH_FREE: true,      // наклон без предела: фигуру можно перевернуть через верх и низ, полный оборот в любую сторону (Андрей, 25.11.2026)
+  PITCH_FREE: true,      // наклон без предела: фигуру можно перевернуть через верх и низ, полный оборот в любую сторону (Андрей, 25.11.2026); с 30.11 вращение — трекбол (оболочка, V.q): пределов нет совсем, флаг оставлен для тестов
   YAW_FLAT: 0.26, PITCH_FLAT: 0.2,           // стартовый поворот плоских фигур (силуэт почти анфас)
   YAW_THICK: 0.4, PITCH_THICK: 0.3,          // стартовый поворот толстых фигур Picto v3 (формат slices): силуэт анфас, толщина видна
   DROP_MS: 460,          // падение кубика при появлении фигуры
@@ -82421,7 +82426,12 @@ const UI_CFG = {
   WINK_NUDGE_RAD: 25 * Math.PI / 180,   // годных видимых нет — фигура доворачивается на 25° в сторону цели
   WINK_NUDGE_MS: 600,       //   за столько, подмигивание — после доворота
   // признаки в Picto (T3.5, решение 4): значок признака — цветная точка у цветов, пиктограмма у свойств (Cold, Sweet…)
+  AA_MEM_GB: 8,             // сглаживание (MSAA) — только на мощных (PRT-25, замечание бота по версии 12): navigator.deviceMemory ≥ этого
+  AA_CORES: 6,              //   и hardwareConcurrency ≥ этого; deviceMemory неизвестна (Safari) — только Apple (iPhone/iPad/Mac: GPU с тайлами, MSAA почти даром)
   TRAIT_DOT_PX: 10,         // на билетике категории: точка слева от имени
+  TRAIT_DOT_UNDER_PX: 11,   // на билетике категории-цвета (PRT-25, 30.11): кружок цвета под именем вместо точки слева
+  TRAIT_DOT_UNDER_GAP: 3,   //   зазор между именем и кружком, px
+  TRAIT_DOT_LIGHT: 0.6,     //   светлее этого (яркость 0..1) — кружок с тёмной обводкой (белый 1,0, жёлтый 0,74; зелёный 0,48)
   TRAIT_EMO_PX: 16,         //   или эмодзи
   TRAIT_GAP_PX: 3,          //   зазор до имени
   TRAIT_CUBE_PX: 64,        // на кубике-категории под подчёркиванием: эмодзи (px текстуры 256), точка — диаметром 0.8 от него
@@ -82474,6 +82484,8 @@ const UI_CFG = {
   DEEP_SEEN_Z: 0.35,                //   открытые категории (deepStartView); «видна» — свободная грань смотрит на камеру хотя бы так (косинус)
                             //   вокруг оси решётки, ближайшей к оси взгляда (uprightTurn); подписи при этом читаются прямо
   CAM_FIT_MS: 450,          // после закрытия категории камера за столько подгоняется по рамке живых кубиков (только ближе)
+  FRAME_GUARD_FIT: 0.98,    //   доля кадра, за которую кубики не должны выходить (стартовая подгонка — CFG.FIT 0,92)
+  FRAME_GUARD_MS: 140,      // страховка кадра (трекбол, 30.11): постоянная времени отъезда камеры, когда фигура в текущем виде не влезает
   CAM_FIT_MAX: 1.6,         //   и не ближе стольких стартовых масштабов; центр вращения — середина рамки живых
   CAM_FIT_YAWS: 8,          //   рамка берётся по стольким поворотам yaw при текущем наклоне: покрутил — кубики не за краем
   CAM_HOME_MS: 400,         // двойной тап по сукну — стартовый ракурс (и масштаб подгонки) за столько
@@ -83099,6 +83111,16 @@ function catsClosed(s){
 // Счётчик у лотка (U5): «Tray {занято}/{ёмкость}», красный — при тревоге (trayDanger). sn — состояние или снимок панели.
 function trayCount(sn){ return { text: 'Tray ' + sn.buffer.length + '/' + sn.bufCap, danger: trayDanger(sn) }; }
 
+// Сглаживание рёбер (MSAA) при создании WebGL-контекста (PRT-25, бот Proto-vibe по версии 12: «плотность ×2.0 со сглаживанием — слабой
+// видеокарте тяжело»). d = { safe (pfSdk.gpu.safe), mem (navigator.deviceMemory, ГБ, Chrome округляет вниз до 0,25…8), cores, apple }.
+// Порог AA_MEM_GB 8: deviceMemory 8 — телефон с 8 ГБ и больше (флагман или верх середины); 4 — от 4 до 7 ГБ, там же слабые Mali/Adreno 6xx —
+// без сглаживания. Памяти не видно (Safari, Firefox) — сглаживание только у Apple. → true / false.
+function aaWanted(d){
+  if (!d || d.safe) return false;
+  if (typeof d.mem === 'number' && d.mem > 0) return d.mem >= UI_CFG.AA_MEM_GB && (d.cores || 0) >= UI_CFG.AA_CORES;
+  return !!d.apple;
+}
+
 // --- признаки и карточки «Новое» (UX-волны, задача 9) ---
 // Флаг в сейве (save.seen) для каждой карточки «Новое»: механики (уровни spec.intro: v2 — 40/80/120, Word v3 — 7/12/21) и признаки Picto.
 const INTRO_SEEN = { ice: 'introIce', mystery: 'introMystery', chain: 'introChain', traits: 'introProp' };
@@ -83331,6 +83353,29 @@ function sideUp(camUp, cur, hyst){
   hyst = hyst === undefined ? UI_CFG.STICK_HYST : hyst;
   return cur === -1 ? (camUp[1] > hyst ? 1 : -1) : (camUp[1] < -hyst ? -1 : 1);
 }
+// Боковая грань (нормаль n ⟂ y вида) при вращении трекболом (PRT-25, 30.11): фигура может лечь набок, и вертикаль вида на экране
+// уже не отвесна. Верх подписи — одна из четырёх осей в плоскости грани (±y, ±горизонталь грани), чья проекция на экран ближе всех
+// к экранному верху: экранные составляющие оси u — (camRight·u, camUp·u), мера — косинус угла к верху экрана (ось, смотрящая почти
+// в камеру, — не кандидат). Без крена вертикаль вида на экране всегда отвесна — выбор ±y, как у sideUp. cur держится, пока лучшая
+// лучше меньше чем на hyst (UI_CFG.STICK_HYST) — подписи не дёргаются у границы.
+function sideFaceUp(n, camUp, camRight, cur, hyst){
+  hyst = hyst === undefined ? UI_CFG.STICK_HYST : hyst;
+  const t = [n[2], 0, -n[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const sc = (u) => { const sx = dot(u, camRight), sy = dot(u, camUp), r = Math.hypot(sx, sy); return r < 0.05 ? -2 : sy / r; };
+  let best = null;
+  for (const u of [[0, 1, 0], [0, -1, 0], t, t.map(x => -x)]) if (!best || sc(u) > sc(best) + 1e-9) best = u;
+  return cur && sc(cur) >= sc(best) - hyst ? cur.slice() : best.map(x => x + 0);
+}
+const SIDE_NS = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1]];   // нормали боковых граней в координатах вида D
+// Верхи подписей всех граней при виде с экранным верхом camUp и правым camRight (координаты D): { top, bot, side, sides }.
+// side — прежний общий знак боковых (sideUp; журнал и старые сейвы), sides — верх каждой боковой грани по ключу нормали «x,y,z».
+function stickOf(camUp, camRight, cur){
+  const sides = {};
+  for (const n of SIDE_NS){ const k = n.join(','); sides[k] = sideFaceUp(n, camUp, camRight, cur && cur.sides && cur.sides[k]); }
+  return { top: faceUp([0, 1, 0], camUp, cur && cur.top), bot: faceUp([0, -1, 0], camUp, cur && cur.bot), side: sideUp(camUp, cur && cur.side), sides };
+}
+// Верх подписи боковой грани с нормалью nD (координаты D) в наборе stick.
+function stickSide(stick, nD){ const u = stick.sides && stick.sides[nD.map(x => x + 0).join(',')]; return u || [0, stick.side === -1 ? -1 : 1, 0]; }
 // --- поворот подписи в плоскости грани (версия 13.2) ---
 // Знаковый угол (рад, (−π, π]) поворота вокруг нормали n от верха подписи a к верху b (единичные, в плоскости грани): кратчайший
 // путь — ±π/2 или π. Знак — по правилу правой руки вокруг n (как поворот наклейки вокруг её локальной оси z).
@@ -83384,7 +83429,7 @@ function stickFit(a, face, half, inset, rr){
 // Базис наклейки грани с нормалью d (модель, DIRS) при повороте стоя M и выбранных верхах stick { top, bot, side } (координаты D):
 // → { n, up } в координатах модели. Без поворота и с верхами по умолчанию (top −z, bot +z) — прежний FACE_ROT.
 function faceBasis(d, M, stick){
-  const nD = mulMV(M, d), upD = nD[1] === 0 ? [0, stick.side === -1 ? -1 : 1, 0] : nD[1] > 0 ? stick.top : stick.bot;
+  const nD = mulMV(M, d), upD = nD[1] === 0 ? stickSide(stick, nD) : nD[1] > 0 ? stick.top : stick.bot;
   return { n: d.slice(), up: mulMV(transposeM(M), upD) };
 }
 // Дистанция камеры, при которой точки P (координаты D относительно центра вращения) в ракурсе (yaw, pitch) влезают в кадр
@@ -83984,6 +84029,7 @@ const GAME = {
   tagline: 'Sort pictures by meaning — in 3D',
   pics: true,                        // элементы — картинки: на экране победы под категорией — картинки (у Word — слова)
   sample: ['🍎', '🍌'],               // элементы на карточках «Новое» (лёд, цепь)
+  boostersStart: 1,                  // Hint и Magnet у нового игрока (значение по умолчанию ключа boosters_start; PRT-25 30.11: было 3)
   traits: {                          // категории-признаки (T3.5, решение 4): CATS, TRAIT_TIPS, COLOR_SHARE ниже в этом блоке
     is: (key) => !!CATS[key] && CATS[key][1] === 'prop',
     icon: (key) => (CATS[key] && CATS[key][2]) || null,          // { dot: '#цвет' } | эмодзи | null
@@ -83995,7 +84041,9 @@ const GAME = {
   },
   traitsCard: {                      // карточка «Новое» перед первым уровнем с признаком (T3.5): билетик-образец и его картинки
     title: 'New: Colors & traits', key: 'red', name: 'RED', items: ['🍎', '🍓', '🚒'],
-    text: 'Some categories are about how things look or what they do. Anything RED goes in RED!',
+    // текст — по категории-признаку уровня (N — её имя заглавными; PRT-25 30.11: на 6-м стоит Green, а карточка говорила RED);
+    // key / name / items — образец на случай, если в уровне признака нет (оболочка берёт имя и три картинки из уровня — traitsMech)
+    text: (N) => 'Some categories are about how things look or what they do. Anything ' + N + ' goes in ' + N + '!',
     help: 'Categories can be colors or traits too: RED\u00a0🍎\u2060🍓, COLD\u00a0🧊\u2060⛄',   // строка «How to play» (T3.11); неразрывно — значки не отрываются
   },
 };
@@ -84712,6 +84760,10 @@ const RC = { skip_levels: [], assist: 0, start_from_menu: false };   // start_fr
 // (runLog / replayRun). У Word Cube LEVEL_LINE нет — LINE = null, всё как было. Переключателя levels_line (v2 | v3 ветки line-v3) здесь
 // нет: на трафике только v3, старая линейка v2 в игру не вписана.
 const LINE = lineInfo() ? lineInfo().name || null : null;
+// Бустеров каждого вида у нового игрока — своё у игры (GAME.boostersStart; Picto — 1 с 30.11, PRT-25: «по дефолту по 1 после открытия и
+// бесплатного использования, сейчас по 3»), иначе CFG.BOOSTERS_START (Word — 3). Это значение по умолчанию ключа boosters_start; сейв, где
+// счётчики уже записаны, не трогается (Object.assign поверх умолчаний в G.save).
+if (typeof GAME.boostersStart === 'number') CFG.BOOSTERS_START = GAME.boostersStart;
 function readSdkConfig(){
   const sdk = window.pfSdk; if (!sdk || !sdk.config || typeof sdk.config.get !== 'function') return;
   const val = v => { if (typeof v === 'string'){ try { return JSON.parse(v); } catch (e) { return v; } } return v; };
@@ -84725,7 +84777,7 @@ function readSdkConfig(){
     UI_CFG.SHOP_PRICE.hint = num(pfSdk.config.get("hint_price", 40), UI_CFG.SHOP_PRICE.hint);
     UI_CFG.SHOP_PRICE.magnet = num(pfSdk.config.get("magnet_price", 60), UI_CFG.SHOP_PRICE.magnet);
     UI_CFG.SHOP_PACK = num(pfSdk.config.get("shop_pack", 3), UI_CFG.SHOP_PACK);
-    CFG.BOOSTERS_START = num(pfSdk.config.get("boosters_start", 3), CFG.BOOSTERS_START);
+    CFG.BOOSTERS_START = num(pfSdk.config.get("boosters_start", CFG.BOOSTERS_START), CFG.BOOSTERS_START);   // по умолчанию — GAME.boostersStart игры (ниже)
     CFG.BOOSTER_AD_GIVES = num(pfSdk.config.get("boosters_per_ad", 2), CFG.BOOSTER_AD_GIVES);
     // дальше — по образцу Twist Away: сложность, ревайв, подсказки простоя, открытие фич, награды, правка уровней без сборки
     const int = (v, d, lo, hi) => { const n = Math.round(num(v, d)); return n >= lo && n <= hi ? n : d; };
@@ -85000,7 +85052,7 @@ function hapticGesture(kind){ if (kind) hapticRun(kind, 'gesture'); }       // �
 
 // --- 3D: сцена, геометрия, наклейки ---
 const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), qY = new THREE.Quaternion(), qX = new THREE.Quaternion();
-const V = { ok: false, meshes: [], crateMeshes: [], debris: [], pick: [], chains: [], chainFx: [], yaw: CFG.YAW0, pitch: CFG.PITCH0, spin: null, dist: 10, zoom: 1, hint: null, dimId: -1, dimAnim: null, pulse: null,
+const V = { ok: false, meshes: [], crateMeshes: [], debris: [], pick: [], chains: [], chainFx: [], q: new THREE.Quaternion(), q0: new THREE.Quaternion(), yaw0: CFG.YAW0, pitch0: CFG.PITCH0, spin: null, dist: 10, zoom: 1, hint: null, dimId: -1, dimAnim: null, pulse: null,
   // камера (задача 13): pre — поворот стоя (решение 5, uprightTurn; preM — его целочисленная матрица), upAx / fwdAx — «верх» и «к
   // камере» вида в координатах модели; stick — верх подписей верхних/нижних граней в координатах вида (U11, faceUp);
   // pan — сдвиг щипком в плоскости экрана, piv — центр вращения (середина рамки живых после подгонки), zoomFit — масштаб
@@ -85009,10 +85061,36 @@ const V = { ok: false, meshes: [], crateMeshes: [], debris: [], pick: [], chains
   stick: { top: [0, 0, -1], bot: [0, 0, 1], side: 1 }, pan: [0, 0], piv: new THREE.Vector3(), zoomFit: 1, pivFit: new THREE.Vector3(), camTw: null, stickFade: null, stickRot: null, stickAt: null,
   // финал (задача 17): ghosts — золотые кубики силуэта { g, mat, home, born, d }, glintT — начало блика, glintOn 0/1/2; entryT — когда
   // началась волна входа (entryBorn), entryEnd — когда лёг её последний кубик, entryOpen — повтор входа начат и не закрыт в журнале
-  ghosts: [], glintT: 0, glintOn: 0, entryT: 0, entryEnd: 0, entryOpen: false };
+  ghosts: [], glintT: 0, glintOn: 0, entryT: 0, entryEnd: 0, entryOpen: false,
+  // вид — кватернион q (трекбол, PRT-25 30.11); yaw / pitch — только для чтения: ракурс без крена, ближайший к q (yawPitchOf)
+  get yaw(){ return yawPitchOf(this.q).yaw; }, get pitch(){ return yawPitchOf(this.q).pitch; } };
 // Поворот корня сцены для ракурса (yaw, pitch): вид (qX·qY) × поворот стоя V.pre. out — куда записать (по умолчанию общий).
 const _rq = new THREE.Quaternion(), _pv = new THREE.Vector3();
-function rootQ(yaw, pitch, out){ qY.setFromAxisAngle(AY, yaw); qX.setFromAxisAngle(AX, pitch); return (out || _rq).copy(qX).multiply(qY).multiply(V.pre); }
+function viewQ(yaw, pitch, out){ qY.setFromAxisAngle(AY, yaw); qX.setFromAxisAngle(AX, pitch); return (out || new THREE.Quaternion()).copy(qX).multiply(qY); }
+function rootQ(yaw, pitch, out){ return viewQ(yaw, pitch, out || _rq).multiply(V.pre); }
+// --- вращение «как предмет под пальцем» (PRT-25, Андрей 30.11: «смотрю на дно и хочу развернуть в бок — он начинает крутиться»;
+// «перевернул вверх ногами — вращение инвертировано»). Вид — кватернион V.q (поворот корня без V.pre). Жест поворачивает фигуру
+// вокруг осей ЭКРАНА (трекбол): вправо — вокруг вертикали экрана, вверх — вокруг горизонтали; поворот умножается слева, поэтому
+// в любом положении фигуры ближняя к игроку поверхность идёт за пальцем, а знак не зависит от того, как фигура повёрнута.
+// Раньше было «yaw вокруг вертикали фигуры + наклон»: у полюса горизонтальный жест крутил фигуру вокруг оси взгляда, а знак
+// выбирался в начале касания. Крен (фигура легла набок) остаётся — само не выравнивается; доворот к цели и возврат — без крена.
+const _cq = new THREE.Quaternion(), _cv = new THREE.Vector3(), _tq = new THREE.Quaternion(), _ta = new THREE.Vector3();
+// Экранный вектор v ([x, y, z]: x — вправо, y — вверх, z — к игроку) в координатах вида D при виде q.
+function camAxisD(q, v){ return _cv.set(v[0], v[1], v[2]).applyQuaternion(_cq.copy(q).invert()).toArray(); }
+// Ракурс без крена, ближайший к виду q: направление «к камере» d и экранный верх u в координатах D. Без крена d = (−cp·sy, sp, cp·cy),
+// u = (sp·sy, cp, −sp·cy): курс по горизонтали h = u.y·d − d.y·u = (−sy, ·, cy) определён при любом наклоне, в том числе у полюса.
+function yawPitchOf(q){
+  const d = camAxisD(q, [0, 0, 1]), u = camAxisD(q, [0, 1, 0]), hx = u[1] * d[0] - d[1] * u[0], hz = u[1] * d[2] - d[1] * u[2];
+  return { yaw: Math.atan2(-hx, hz), pitch: Math.atan2(d[1], u[1]) };
+}
+// Повернуть вид q на угол a вокруг экранной оси (ax, ay, 0) — слева (оси экрана). out — куда (по умолчанию в q).
+function screenTurn(q, ax, ay, a, out){
+  out = out || q; if (out !== q) out.copy(q);
+  const r = Math.hypot(ax, ay); if (!(r > 0) || !a) return out;
+  _tq.setFromAxisAngle(_ta.set(ax / r, ay / r, 0), a); return out.premultiply(_tq);
+}
+// Жест пальцем на (dx, dy) px: вправо (dx > 0) — вокруг +y экрана, ближняя поверхность вправо; вниз (dy > 0) — вокруг +x, она вниз.
+function dragTurn(q, dx, dy, out){ return screenTurn(q, dy, dx, Math.hypot(dx, dy) * CFG.DRAG_RAD_PER_PX, out); }
 // Положение корня: центр вращения V.piv (модель) стоит в точке сдвига V.pan плоскости экрана.
 function placeRoot(){ V.root.position.set(V.pan[0], V.pan[1], 0).sub(_pv.copy(V.piv).applyQuaternion(V.root.quaternion)); }
 
@@ -85258,9 +85336,20 @@ function canvasTex(draw){
   return t;
 }
 
+// Сглаживание на этом устройстве (aaWanted, ЛОГИКА UI): pfSdk.gpu.safe, память, ядра, Apple. DEV: ?aa=1 / ?aa=0 — принудительно (кадры сравнения).
+function aaNow(){
+  const n = navigator, d = { safe: gpuSafe(), mem: n.deviceMemory, cores: n.hardwareConcurrency, apple: /iPhone|iPad|Macintosh/.test(n.userAgent || '') };
+  let on = aaWanted(d), why = 'mem=' + (d.mem === undefined ? '?' : d.mem) + ' cores=' + (d.cores || '?') + (d.apple ? ' apple' : '') + (d.safe ? ' gpu.safe' : '');
+  /* DEV */
+  const q = new URLSearchParams(location.search).get('aa'); if (q === '0' || q === '1'){ on = q === '1'; why += ' forced'; }
+  /* КОНЕЦ DEV */
+  return { on, why };
+}
 function initGL(){
   try {
-    V.renderer = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: !gpuSafe(), alpha: true, powerPreference: gpuSafe() ? 'default' : 'high-performance' });   // слабая видеокарта (pfSdk.gpu.safe): без сглаживания
+    const aa = aaNow(); V.aa = aa.on;
+    V.renderer = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: aa.on, alpha: true, powerPreference: gpuSafe() ? 'default' : 'high-performance' });   // сглаживание — только на мощных (aaWanted)
+    log('event', 'gl.aa', (aa.on ? 'on' : 'off') + ' ' + aa.why);
   } catch (e) { log('event', 'webgl.fail', e.message); toast('WebGL is not available', 1e9, { any: true }); return; }
   V.renderer.setClearColor(0x000000, 0);
   V.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -85425,8 +85514,8 @@ function buildScene(L){
   }
   V.preM = up.M; V.pre.setFromRotationMatrix(new THREE.Matrix4().set(...up.M[0], 0, ...up.M[1], 0, ...up.M[2], 0, 0, 0, 0, 1));
   V.upAx.fromArray(mulMV(MT, [0, 1, 0])); V.fwdAx.fromArray(mulMV(MT, [0, 0, 1]));
-  const cu0 = viewRotInv([0, 1, 0], sv.yaw, sv.pitch);
-  V.stick = { top: faceUp([0, 1, 0], cu0), bot: faceUp([0, -1, 0], cu0), side: sideUp(cu0) }; V.stickAt = { yaw: sv.yaw, pitch: sv.pitch };
+  const qs = viewQ(sv.yaw, sv.pitch);
+  V.stick = stickFor(qs); V.stickAt = qs.clone();
   V.pan = [0, 0]; V.piv.set(0, 0, 0); V.zoomFit = 1; V.pivFit.set(0, 0, 0); V.camTw = null; G.clothTap = null;
   V.deepLook = !!(L.spec && L.spec.deep);   // глубокий уровень (v3): грани у соседа не рисуются, ядро без наклеек (deepCull)
   if (up.turns) log('event', 'upright', 'axis=' + 'xyz'[up.axis] + ' turns=' + up.turns + ' aspect=' + up.aspect0.toFixed(2) + '→' + up.aspect1.toFixed(2));
@@ -85464,7 +85553,7 @@ function buildScene(L){
     V.crateMeshes[c.id] = { g, home: g.position.clone(), born: 0, gone: 0, chest: c.chest || 0, lit: 0 };
   });
   V.R = R + 0.75;
-  V.yaw = V.yaw0 = sv.yaw; V.pitch = V.pitch0 = sv.pitch; V.spin = null; V.zoom = 1;   // плоская фигура (якорь, сердце) — почти анфас (startView)
+  V.yaw0 = sv.yaw; V.pitch0 = sv.pitch; V.q0.copy(qs); V.q.copy(qs); V.spin = null; V.zoom = 1; V.frameK = 1; V.frameKey = '';   // плоская фигура (якорь, сердце) — почти анфас (startView)
   V.points = [...V.meshes.filter(Boolean).map(m => m.home), ...V.crateMeshes.filter(Boolean).map(c => c.home)];
   V.occ = new Map(); TL.forEach(t => V.occ.set(pkey(t.x, t.y, t.z), { t: 'tile', i: t.id })); CL.forEach(c => V.occ.set(pkey(c.x, c.y, c.z), { t: 'crate', i: c.id }));
   V.tween = null; V.press = null;
@@ -85593,24 +85682,54 @@ function fitCamera(){
     need = Math.max(need, (Math.abs(v.x) + h) / (th * CFG.FIT) + v.z + h, (Math.abs(v.y) + h) / (tv * CFG.FIT) + v.z + h);
   }
   V.dist = need;
-  V.cam.position.set(0, 0, V.dist / V.zoom); V.cam.lookAt(0, 0, 0);
+  V.cam.position.set(0, 0, V.dist / (V.zoom * (V.frameK || 1))); V.cam.lookAt(0, 0, 0);
   V.cam.near = 0.1; V.cam.far = V.dist * 4; V.cam.updateProjectionMatrix();
 }
 const easeInOut = (k) => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
 function applyRotation(){
   if (V.tween){           // доворот к подсказке — от абсолютного времени
     const k = Math.min(1, (now() - V.tween.t) / ((V.tween.ms || CFG.FOCUS_MS) / G.timeScale)), e = easeInOut(k);
-    V.yaw = V.tween.y0 + (V.tween.y1 - V.tween.y0) * e; V.pitch = V.tween.p0 + (V.tween.p1 - V.tween.p0) * e;
+    V.q.slerpQuaternions(V.tween.q0, V.tween.q1, e);   // кратчайшим путём (трекбол: вид — кватернион)
     if (k >= 1){ const nm = V.tween.name; if (nm) log('fx.end', nm); V.tween = null; stickerUpdate(nm || 'tween'); }   // после доворота — подписи сверху прямо (U11)
   }
   if (V.spin){            // инерция после отпускания — замкнутая формула от абсолютного времени
     const dt = (now() - V.spin.t) / 1000, k = CFG.INERTIA_K, f = (1 - Math.exp(-k * dt)) / k;
-    V.yaw = V.spin.yaw + V.spin.vy * f; V.pitch = clampPitch(V.spin.pitch + V.spin.vp * f);
+    screenTurn(V.spin.q, V.spin.wx, V.spin.wy, Math.hypot(V.spin.wx, V.spin.wy) * f, V.q);   // вокруг той же экранной оси, что жест
     if (dt > UI_CFG.SPIN_END_S) V.spin = null;
   }
-  rootQ(V.yaw, V.pitch, V.root.quaternion);
+  V.root.quaternion.copy(V.q).multiply(V.pre);
   camTick();
   placeRoot();
+}
+// Страховка кадра (PRT-25, 30.11, трекбол): фигуру можно положить набок, и высокая фигура в портретном кадре вылезает за края (дистанция
+// камеры подобрана по стартовому ракурсу). Каждый кадр: живые кубики (и ящики) в текущем виде — какая дистанция нужна, чтобы они легли
+// в кадр (доля UI_CFG.FRAME_GUARD_FIT — почти до края: стартовая подгонка оставляет поле CFG.FIT, страховка его не отнимает, а ловит
+// только настоящий выход за край); не хватает — камера отъезжает (V.frameK < 1 — множитель масштаба), влезают — возвращается к 1.
+// Плавно, постоянная FRAME_GUARD_MS. Ракурс не трогается. Игрок приблизил щипком сильнее подгонки (zoom > zoomFit) или сдвинул фигуру —
+// не вмешиваемся (он сам выбрал, что видно). Пересчёт — только когда поменялись вид, масштаб или число живых.
+const _fgV = new THREE.Vector3(), _fgQ = new THREE.Quaternion();
+function frameNeedNow(){
+  if (!G.s || !V.meshes.length) return 0;
+  const tv = Math.tan(CFG.FOV * Math.PI / 360), th = tv * V.cam.aspect, pad = UI_CFG.CAM_PAD, q = _fgQ.copy(V.q).multiply(V.pre), F = UI_CFG.FRAME_GUARD_FIT;
+  let need = 0;
+  const add = (h) => { _fgV.copy(h).sub(V.piv).applyQuaternion(q);
+    need = Math.max(need, (Math.abs(_fgV.x) + pad) / (th * F) + _fgV.z + pad, (Math.abs(_fgV.y) + pad) / (tv * F) + _fgV.z + pad); };
+  V.meshes.forEach((m, id) => { if (m && !m.gone && cellOn(G.s, id)) add(m.home); });
+  V.crateMeshes.forEach((c, id) => { if (c && !c.gone && G.s.crate[id]) add(c.home); });
+  return need;
+}
+function frameGuard(t){
+  const U = UI_CFG, free = !V.camTw && V.zoom <= Math.max(1, V.zoomFit) + 1e-3 && Math.abs(V.pan[0]) + Math.abs(V.pan[1]) < 1e-3 && !G.ending;
+  let goal = 1;
+  if (free){
+    const key = V.q.toArray().map(x => x.toFixed(3)).join() + '|' + V.zoom.toFixed(3) + '|' + (G.s ? G.s.moves : -1) + '|' + V.cam.aspect.toFixed(3);
+    if (key !== V.frameKey){ V.frameKey = key; const need = frameNeedNow(), have = V.dist / V.zoom; V.frameGoal = need > have ? have / need : 1; }
+    goal = V.frameGoal || 1;
+  } else V.frameKey = '';
+  const dt = Math.max(0, Math.min(100, t - (V.frameT || t))); V.frameT = t;
+  const k0 = V.frameK || 1, k = k0 + (goal - k0) * (1 - Math.exp(-dt * G.timeScale / U.FRAME_GUARD_MS));
+  V.frameK = Math.abs(k - goal) < 1e-4 ? goal : k;
+  if (k0 >= 0.97 && V.frameK < 0.97) log('event', 'frameGuard', 'out k=' + goal.toFixed(2));
 }
 // Твин масштаба, сдвига и центра вращения (подгонка по живым, двойной тап) — от абсолютного времени.
 function camTick(){
@@ -85623,8 +85742,6 @@ function camTick(){
     log('fx.end', c.name, 'zoom=' + V.zoom.toFixed(2));
   }
 }
-// Наклон: при CFG.PITCH_FREE предела нет — угол приводится к (−π, π] (доворот к цели и возврат идут коротким путём); иначе ±PITCH_MAX.
-const clampPitch = (p) => CFG.PITCH_FREE ? p - 2 * Math.PI * Math.ceil((p - Math.PI) / (2 * Math.PI)) : Math.max(-CFG.PITCH_MAX, Math.min(CFG.PITCH_MAX, p));
 const easeOutBack = (t) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
 // Кубик-виновник проигрыша в момент t: пока его фишка летит к лотку и обратно — спрятан; вернулась — дважды вспыхивает
 // красным (LOSE_FLASH_MS, с таким же промежутком) и трясётся с затухающей амплитудой LOSE_SHAKE_M; под окном — покачивается.
@@ -85647,7 +85764,7 @@ function duoDirs(id){ if (!G.s || !G.s.L.duoN || duoOther(G.s, id) < 0) return n
 function duoFace(id){
   const dirs = duoDirs(id); if (!dirs) return -1;
   const nb = G.s.L.nbr[cellId(id)], open = dirs.filter(k => { const o = nb[k]; return !o || (o.t === 'tile' ? !cellOn(G.s, o.i) : !G.s.crate[o.i]); });
-  let best = -1, bz = -Infinity; for (const k of open){ const z = viewZ(DIRS[k], V.yaw, V.pitch); if (z > bz){ bz = z; best = k; } }
+  let best = -1, bz = -Infinity; for (const k of open){ const z = viewZq(DIRS[k], V.q); if (z > bz){ bz = z; best = k; } }
   return best;
 }
 // Экранная позиция кубика в координатах #frame (у стороны двустороннего — центр её лучшей грани).
@@ -85698,6 +85815,8 @@ function viewAt(yaw, pitch, fn){
 // z вектора v (нормали грани или точки фигуры) в системе камеры при ракурсе (yaw, pitch): 1 — смотрит прямо на камеру.
 const _fq = new THREE.Quaternion(), _fv = new THREE.Vector3();
 function viewZ(v, yaw, pitch){ return _fv.set(v[0], v[1], v[2]).applyQuaternion(rootQ(yaw, pitch, _fq)).z; }
+// То же при виде-кватернионе q (текущий V.q — с креном).
+function viewZq(v, q){ return _fv.set(v[0], v[1], v[2]).applyQuaternion(_fq.copy(q).multiply(V.pre)).z; }
 // Доворот фигуры к кубику (F3.4, T3.2). Нужен, если лучшая открытая грань (луч по нормали не упирается в соседа) смотрит
 // на камеру хуже UI_CFG.FOCUS_FACING или кубик не виден (isTileVisible: луч в центр проекции или в кончик пальца руки
 // попадает в другой кубик или мимо).
@@ -85712,50 +85831,50 @@ function focusTile(id){
   const blocked = (x, y, z) => { const o = V.occ.get(pkey(x, y, z)); return !!o && (o.t === 'tile' ? (o.i !== own && cellOn(G.s, o.i)) : G.s.crate[o.i]); };
   const faces = DIRS.filter((d, j) => { if (side && !side.includes(j)) return false; for (let k = 1; k <= CFG.FOCUS_RAY; k++) if (blocked(t.x + d[0] * k, t.y + d[1] * k, t.z + d[2] * k)) return false; return true; });
   if (!faces.length) return false;
-  const zNow = Math.max(...faces.map(d => viewZ(d, V.yaw, V.pitch)));
+  const zNow = Math.max(...faces.map(d => viewZq(d, V.q)));
   if (zNow >= U.FOCUS_FACING && isTileVisible(id)) return false;
-  const near = (y) => { while (y - V.yaw > Math.PI) y -= Math.PI * 2; while (y - V.yaw < -Math.PI) y += Math.PI * 2; return y; };
+  const cur = yawPitchOf(V.q);                                     // ракурс без крена, ближайший к текущему виду
+  const near = (y) => { while (y - cur.yaw > Math.PI) y -= Math.PI * 2; while (y - cur.yaw < -Math.PI) y += Math.PI * 2; return y; };
   const tilt = (p) => G.tutor ? Math.max(-U.TUTOR_PITCH_MAX, Math.min(U.TUTOR_PITCH_MAX, p)) : p;   // в обучении — без вида сверху (T3.3)
   const views = [];
-  faces.sort((a, b) => viewZ(b, V.yaw, V.pitch) - viewZ(a, V.yaw, V.pitch));
+  faces.sort((a, b) => viewZq(b, V.q) - viewZq(a, V.q));
   for (const d of faces){
     const dD = mulMV(V.preM, d);                                    // грань в координатах вида (фигура может стоять — решение 5)
     if (dD[1] === 0){
-      const y0 = Math.atan2(-dD[0], dD[2]), p0 = Math.max(U.FOCUS_PITCH_SIDE[0], Math.min(U.FOCUS_PITCH_SIDE[1], V.pitch));
+      const y0 = Math.atan2(-dD[0], dD[2]), p0 = Math.max(U.FOCUS_PITCH_SIDE[0], Math.min(U.FOCUS_PITCH_SIDE[1], cur.pitch));
       for (const dy of U.FOCUS_YAW_TRY) for (const p of [p0, U.FOCUS_PITCH_ALT]) views.push({ d, y: near(y0 + dy), p: tilt(p) });
     } else {
       const p = tilt(dD[1] > 0 ? U.FOCUS_PITCH_TOP : -U.FOCUS_PITCH_TOP);
-      for (const off of [U.FOCUS_TOP_YAW, -U.FOCUS_TOP_YAW]) views.push({ d, y: uprightYaw(V.yaw, off), p });
+      for (const off of [U.FOCUS_TOP_YAW, -U.FOCUS_TOP_YAW]) views.push({ d, y: uprightYaw(cur.yaw, off), p });
     }
   }
   let pick = views.find(v => viewZ(v.d, v.y, v.p) >= U.FOCUS_FACING && viewAt(v.y, v.p, () => isTileVisible(id))), part = false;
   if (!pick){ let bn = -1; part = true; for (const v of views){ const n = viewAt(v.y, v.p, () => tileSeen(id)); if (n > bn){ bn = n; pick = v; } } }
   if (!pick) return false;
-  V.spin = null; V.tween = { t: now(), y0: V.yaw, p0: V.pitch, y1: pick.y, p1: pick.p, name: 'focus' };
+  V.spin = null; V.tween = { t: now(), q0: V.q.clone(), q1: viewQ(pick.y, pick.p), name: 'focus' };
   log('fx.start', 'focus', 'tile=' + id + (part ? ' partial' : ''));
   return true;
 }
-// В какую сторону крутить yaw, чтобы кубик id шёл к камере: +1 / −1 (для свайпа руки и доворота подмигивания).
+// В какую сторону вести палец по горизонтали, чтобы кубик id шёл к камере: +1 (вправо) / −1 (для свайпа руки и доворота
+// подмигивания). Горизонтальный жест — поворот вокруг вертикали экрана (трекбол), его и примеряем.
+const _tdq = new THREE.Quaternion();
 function turnDir(id){
   const m = V.meshes[cellId(id)], a = UI_CFG.WINK_NUDGE_RAD; if (!V.ok || !m) return 1;
-  const h = [m.home.x, m.home.y, m.home.z];
-  return viewZ(h, V.yaw + a, V.pitch) >= viewZ(h, V.yaw - a, V.pitch) ? 1 : -1;
+  const h = [m.home.x, m.home.y, m.home.z], zp = viewZq(h, screenTurn(V.q, 0, 1, a, _tdq)), zm = viewZq(h, screenTurn(V.q, 0, 1, -a, _tdq));
+  return zp >= zm ? 1 : -1;
 }
 // Подмигивание без видимых годных кубиков (F3.5): фигура за WINK_NUDGE_MS доворачивается на WINK_NUDGE_RAD к цели.
 function nudgeToward(id){
   if (!V.ok || !V.meshes[cellId(id)]) return false;
   const U = UI_CFG, dir = turnDir(id);
-  V.spin = null; V.tween = { t: now(), y0: V.yaw, p0: V.pitch, y1: V.yaw + dir * U.WINK_NUDGE_RAD, p1: V.pitch, ms: U.WINK_NUDGE_MS, name: 'nudge' };
+  V.spin = null; V.tween = { t: now(), q0: V.q.clone(), q1: screenTurn(V.q, 0, 1, dir * U.WINK_NUDGE_RAD, new THREE.Quaternion()), ms: U.WINK_NUDGE_MS, name: 'nudge' };
   log('fx.start', 'nudge', 'tile=' + id + ' dir=' + dir);
   return true;
 }
 // Конец обучения: плавно (UI_CFG.CAM_RETURN_MS) вернуть стартовый ракурс уровня, а не оставлять ракурс последнего доворота.
 function camReturn(){
   if (!V.ok) return;
-  let y1 = V.yaw0;
-  while (y1 - V.yaw > Math.PI) y1 -= Math.PI * 2;
-  while (y1 - V.yaw < -Math.PI) y1 += Math.PI * 2;
-  V.spin = null; V.tween = { t: now(), y0: V.yaw, p0: V.pitch, y1, p1: V.pitch0, ms: UI_CFG.CAM_RETURN_MS, name: 'camReturn' };
+  V.spin = null; V.tween = { t: now(), q0: V.q.clone(), q1: V.q0.clone(), ms: UI_CFG.CAM_RETURN_MS, name: 'camReturn' };
   log('fx.start', 'camReturn');
 }
 // Сколько из девяти экранных точек кубика (центр и ±0,3 размера) попадают лучом в него же, а не в соседа и не мимо поля:
@@ -85822,24 +85941,27 @@ function fadeMats(src){
 }
 function fadeDispose(src){ const p = FADE.get(src); if (p){ p.in.dispose(); p.out.dispose(); FADE.delete(src); } }
 const sameV = (a, b) => a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
-function stickerUpdate(why, yaw, pitch, instant){
+// Верхи подписей при виде q (кватернион, трекбол): экранные верх и право в координатах D → stickOf (ЛОГИКА UI).
+function stickFor(q, cur){ return stickOf(camAxisD(q, [0, 1, 0]), camAxisD(q, [1, 0, 0]), cur); }
+// q — вид, по которому выбрать верхи (по умолчанию текущий V.q; после жеста — где остановится инерция).
+function stickerUpdate(why, q, instant){
   if (!V.ok || !G.s || !V.meshes.length) return false;
-  const cu = viewRotInv([0, 1, 0], yaw === undefined ? V.yaw : yaw, pitch === undefined ? V.pitch : pitch);
-  const top = faceUp([0, 1, 0], cu, V.stick.top), bot = faceUp([0, -1, 0], cu, V.stick.bot), side = sideUp(cu, V.stick.side), ch = [];
+  q = q || V.q;
+  const nx = stickFor(q, V.stick), top = nx.top, bot = nx.bot, side = nx.side, ch = [];
   if (!sameV(top, V.stick.top)) ch.push(1);
   if (!sameV(bot, V.stick.bot)) ch.push(-1);
-  if (side !== (V.stick.side === -1 ? -1 : 1)) ch.push(0);   // фигуру перевернули — подписи боковых граней тоже (PITCH_FREE)
+  if (SIDE_NS.some(n => !sameV(stickSide(nx, n), stickSide(V.stick, n)))) ch.push(0);   // фигуру перевернули или положили набок — подписи боков тоже
   if (!ch.length) return false;
   const mode = instant || REDUCED || G.screen !== 'game' ? 'now' : UI_CFG.STICK_ANIM === 'fade' || gpuSafe() ? 'fade' : 'rotate';
   stickFadeEnd();
   if (mode !== 'rotate') stickRotEnd(true);
-  const prev = V.stick, from = V.stickAt || { yaw: V.yaw, pitch: V.pitch };
-  V.stick = { top, bot, side };
-  V.stickAt = { yaw: yaw === undefined ? V.yaw : yaw, pitch: pitch === undefined ? V.pitch : pitch };
+  const prev = V.stick, from = V.stickAt || V.q.clone();
+  V.stick = nx;
+  V.stickAt = q.clone();
   if (mode === 'rotate'){
     stickRotStart(why, prev, ch, from, V.stickAt);
     chainRelayout();
-    log('event', 'stickers', why + ' top=' + top.join(',') + ' bot=' + bot.join(',') + ' side=' + side);
+    log('event', 'stickers', why + ' top=' + top.join(',') + ' bot=' + bot.join(',') + ' side=' + side + sidesTag(nx));
     return true;
   }
   const fade = mode === 'fade', faded = [];
@@ -85857,7 +85979,7 @@ function stickerUpdate(why, yaw, pitch, instant){
   });
   chainRelayout();
   if (faded.length){ V.stickFade = { t: now(), faded, mats: [...new Set(faded.map(x => x.src))] }; log('fx.start', 'stickers', why + ' faces=' + faded.length); }
-  log('event', 'stickers', why + ' top=' + top.join(',') + ' bot=' + bot.join(',') + ' side=' + side);
+  log('event', 'stickers', why + ' top=' + top.join(',') + ' bot=' + bot.join(',') + ' side=' + side + sidesTag(nx));
   return true;
 }
 // Поворот подписей (версия 13.2). V.stickRot = { dirs: [6 × { t, p0 } | null], ms: Set кубиков }: у направления грани k наклейка
@@ -85867,11 +85989,13 @@ function stickerUpdate(why, yaw, pitch, instant){
 const _srQ = [0, 1, 2, 3, 4, 5].map(() => new THREE.Quaternion()), _srZ = new THREE.Quaternion(), _srAx = new THREE.Vector3(0, 0, 1), _srS = [1, 1, 1, 1, 1, 1], _srOn = [];
 const STICK_PLATE = { inset: 8 / 256, rr: 34 / 256 };   // плашка наклейки (drawLabel / drawPlate): отступ и радиус скругления — доли стороны
 function stickRotPhi(d, t){ const x = (t - d.t) * G.timeScale / UI_CFG.STICK_ROT_MS; return x >= 1 ? 0 : d.p0 * (1 - stickEase(x)); }
+// Боковые подписи не по вертикали вида (фигура лежит набок) — в журнал: « sides=1,0,0:0,0,1 …»; иначе пусто.
+function sidesTag(st){ const o = SIDE_NS.filter(n => stickSide(st, n)[1] === 0).map(n => n.join(',') + ':' + stickSide(st, n).join(',')); return o.length ? ' sides=' + o.join(' ') : ''; }
 function stickRotStart(why, prev, ch, from, to){
   const t = now();
-  // путь вида от ракурса, где верх выбирался прошлый раз, к нынешнему — шагами ≤ 0,3 рад: куда ушёл экранный верх (upTrack)
-  const steps = Math.min(64, 1 + Math.ceil(Math.max(Math.abs(to.yaw - from.yaw), Math.abs(to.pitch - from.pitch)) / 0.3)), cus = [];
-  for (let i = 0; i <= steps; i++) cus.push(viewRotInv([0, 1, 0], from.yaw + (to.yaw - from.yaw) * i / steps, from.pitch + (to.pitch - from.pitch) * i / steps));
+  // путь вида (кватернионы, кратчайший) от ракурса, где верх выбирался прошлый раз, к нынешнему — шагами ≤ 0,3 рад: куда ушёл экранный верх (upTrack)
+  const steps = Math.min(64, 1 + Math.ceil(from.angleTo(to) / 0.3)), cus = [], qi = new THREE.Quaternion();
+  for (let i = 0; i <= steps; i++) cus.push(camAxisD(qi.slerpQuaternions(from, to, i / steps), [0, 1, 0]));
   let R = V.stickRot;
   if (R) log('fx.end', 'stickers', 'retarget');
   else R = V.stickRot = { dirs: [null, null, null, null, null, null], ms: new Set() };
@@ -85947,7 +86071,12 @@ function camFit(){
   const piv = lo.add(hi).multiplyScalar(0.5), P = live.map(h => mulMV(V.preM, [h.x - piv.x, h.y - piv.y, h.z - piv.z]));
   const tv = Math.tan(CFG.FOV * Math.PI / 360), th = tv * V.cam.aspect;
   let need = 1;
-  for (let k = 0; k < U.CAM_FIT_YAWS; k++) need = Math.max(need, fitNeed(P, V.yaw + k * 2 * Math.PI / U.CAM_FIT_YAWS, V.pitch, tv, th, CFG.FIT));
+  // повороты вокруг вертикали экрана от текущего вида (так крутит горизонтальный жест — трекбол)
+  const qk = new THREE.Quaternion(), v = new THREE.Vector3(), pad = U.CAM_PAD;
+  for (let k = 0; k < U.CAM_FIT_YAWS; k++){
+    screenTurn(V.q, 0, 1, k * 2 * Math.PI / U.CAM_FIT_YAWS, qk);
+    for (const p of P){ v.set(p[0], p[1], p[2]).applyQuaternion(qk); need = Math.max(need, (Math.abs(v.x) + pad) / (th * CFG.FIT) + v.z + pad, (Math.abs(v.y) + pad) / (tv * CFG.FIT) + v.z + pad); }
+  }
   const z = camFitZoom(V.dist, need, V.zoom, U.CAM_FIT_MAX);
   if (z === null){ log('event', 'camFit', 'skip zoom=' + V.zoom.toFixed(2) + ' fit=' + (V.dist / need).toFixed(2)); return; }
   V.camTw = { t: now(), ms: REDUCED ? 1 : U.CAM_FIT_MS, z0: V.zoom, z1: z, pan0: V.pan.slice(), piv0: V.piv.clone(), piv1: piv, name: 'camFit' };
@@ -85957,11 +86086,8 @@ function camFit(){
 // подгонки (zoomFit, pivFit), без сдвига.
 function camHome(){
   if (!V.ok) return;
-  let y1 = V.yaw0;
-  while (y1 - V.yaw > Math.PI) y1 -= Math.PI * 2;
-  while (y1 - V.yaw < -Math.PI) y1 += Math.PI * 2;
   const ms = REDUCED ? 1 : UI_CFG.CAM_HOME_MS;                   // reduced motion — сразу
-  V.spin = null; V.tween = { t: now(), y0: V.yaw, p0: V.pitch, y1, p1: V.pitch0, ms, name: 'camHome' };
+  V.spin = null; V.tween = { t: now(), q0: V.q.clone(), q1: V.q0.clone(), ms, name: 'camHome' };
   V.camTw = { t: now(), ms, z0: V.zoom, z1: V.zoomFit, pan0: V.pan.slice(), piv0: V.piv.clone(), piv1: V.pivFit.clone(), name: 'camHomeZoom' };
   log('fx.start', 'camHome', 'zoom=' + V.zoom.toFixed(2) + '→' + V.zoomFit.toFixed(2));
 }
@@ -86318,7 +86444,8 @@ function updateScene(){
     return true;
   });
   if (V.entryOpen && t >= V.entryEnd){ V.entryOpen = false; log('fx.end', 'entry', 'replay'); }
-  V.cam.position.set(0, 0, V.dist / V.zoom);
+  frameGuard(t);
+  V.cam.position.set(0, 0, V.dist / (V.zoom * V.frameK));
   tickGhosts(t);
   shadowTick(t);
   if (gpuSafe()) glowOff();
@@ -86393,15 +86520,28 @@ function fitFont(label, availW, availH, base, min){
   return fitLabel(label, (t, px) => { measureCtx.font = '900 ' + px + 'px ' + fam; return measureCtx.measureText(t).width; },
     { max: base, maxW: availW, maxH: availH, lh: UI_CFG.PANEL_LH, min, squeeze: UI_CFG.LABEL_SQUEEZE, squeezeFloor: min + 1 });
 }
-// У категории-признака (Picto, решение 4) слева от имени — значок: точка UI_CFG.TRAIT_DOT_PX или эмодзи TRAIT_EMO_PX.
+// У категории-признака (Picto, решение 4) слева от имени — значок: точка UI_CFG.TRAIT_DOT_PX или эмодзи TRAIT_EMO_PX. На билетике
+// категории-цвета (big, значок — точка) — закрашенный кружок TRAIT_DOT_UNDER_PX ПОД именем, а не точка слева (PRT-25, Андрей 30.11:
+// «на краю особенно зелёный плохо читается на фоне»): у светлых (белый, жёлтый) — тонкая тёмная обводка.
 function itemHTML(tile, big){
   if (tile.emoji) return '<span class="emo">' + tile.emoji + '</span>';
   const U = UI_CFG, isCat = tile.kind === 'cat', el = big ? slotEl(0) : bufEl(0), r = el ? el.getBoundingClientRect() : null;
-  const ic = traitIcon(tile), iw = ic ? (typeof ic === 'string' ? U.TRAIT_EMO_PX : U.TRAIT_DOT_PX) + U.TRAIT_GAP_PX : 0;
+  const ic = traitIcon(tile), under = big && dotUnder(ic), iw = ic && !under ? (typeof ic === 'string' ? U.TRAIT_EMO_PX : U.TRAIT_DOT_PX) + U.TRAIT_GAP_PX : 0;
   const availW = (r && r.width ? r.width : (big ? U.TICKET_W0 : U.TRAY_W0)) - (big ? U.TICKET_PAD_PX : U.TRAY_PAD_PX) - iw;
-  const fit = fitFont(tile.label, availW, U.PANEL_LABEL_H, big ? U.TICKET_PX : U.TRAY_PX, big ? U.TICKET_MIN_PX : U.TRAY_MIN_PX);
+  const availH = U.PANEL_LABEL_H - (under ? U.TRAIT_DOT_UNDER_PX + U.TRAIT_DOT_UNDER_GAP : 0);
+  const fit = fitFont(tile.label, availW, availH, big ? U.TICKET_PX : U.TRAY_PX, big ? U.TICKET_MIN_PX : U.TRAY_MIN_PX);
   const lbl = '<span class="lbl' + (isCat ? '' : ' w') + '" style="font-size:' + fit.size + 'px' + (fit.sx ? ';display:inline-block;transform:scaleX(' + fit.sx + ')' : '') + '">' + fit.lines.join('<br>') + '</span>';   // sx — узкое начертание (версия 13)
-  return ic ? '<span class="tl">' + traitIconHTML(ic) + lbl + '</span>' : lbl;
+  return under ? ticketLabel(ic, lbl) : ic ? '<span class="tl">' + traitIconHTML(ic) + lbl + '</span>' : lbl;
+}
+// Значок — точка цвета: на билетике она уходит под имя (категории-цвета Picto: Red, Yellow, Green, Blue, White, Brown).
+const dotUnder = (ic) => !!ic && typeof ic !== 'string' && !!ic.dot;
+// Светлый цвет (воспринимаемая яркость выше TRAIT_DOT_LIGHT): кружку нужна тёмная обводка, иначе он тонет в золоте билетика.
+function dotLight(hex){ const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || ''); if (!m) return false;
+  const [r, g, b] = m.slice(1).map(x => parseInt(x, 16)); return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > UI_CFG.TRAIT_DOT_LIGHT; }
+// Подпись билетика с признаком: у цвета — имя и под ним кружок (tc), у остальных — значок слева (tl). lbl — готовая разметка имени.
+function ticketLabel(ic, lbl){
+  if (dotUnder(ic)) return '<span class="tc">' + lbl + '<i class="ti du' + (dotLight(ic.dot) ? ' lt' : '') + '" style="background:' + ic.dot + '"></i></span>';
+  return '<span class="tl">' + (ic ? traitIconHTML(ic) : '') + lbl + '</span>';
 }
 // Значок признака в HTML (билетик, лоток, экран победы, карточка «Новое»): точка цвета или эмодзи.
 function traitIconHTML(ic){ return typeof ic === 'string' ? '<i class="ti e">' + ic + '</i>' : '<i class="ti d" style="background:' + ic.dot + '"></i>'; }
@@ -87096,7 +87236,8 @@ function goto(screen, payload){
     log('event', 'map.open', 'cur=' + (M.cur + 1) + ' stars=' + M.stars + (M.endless >= 0 ? ' endless=' + (M.endless + 1) : '') + (unlockOn() ? ' unlockAll' : ''));
   }
   if (screen === 'newmech'){
-    const mk = payload || (G.s && G.s.L.spec.intro) || 'ice', M = MECHS[mk] || MECHS.ice;
+    const mk = payload || (G.s && G.s.L.spec.intro) || 'ice', M = mk === 'traits' && GAME.traitsCard ? traitsMech(G.s && G.s.L) : MECHS[mk] || MECHS.ice;
+    if (mk === 'traits') log('event', 'intro.traits', M.key + ' ' + M.name + ' ' + M.items.join(''));
     card.innerHTML = `<div class="card-o"><span class="tag ${M.tag || ''}">NEW</span><h2>${M.title}</h2>${M.pic}<p>${M.text}</p>
       <button class="btn" data-act="mech-ok" data-mech="${mk}">GOT IT</button></div>`;
   }
@@ -87431,11 +87572,23 @@ const MECHS = {
   chain: { title: 'New: Chain', tag: 'chain', pic: '<div class="mech-pic chain"><span>' + sampleHTML(0) + '</span><span>' + sampleHTML(1) + '</span>' + CHAIN_SVG.replace(' width="46" height="15"', '') + '</div>',
     text: 'Chained cubes go together. Make sure there\u2019s room for both!' },
 };
-if (GAME.traitsCard){
-  const T = GAME.traitsCard, ic = GAME.traits.icon(T.key), dot = ic ? traitIconHTML(ic) : '';
-  MECHS.traits = { title: T.title, tag: 'trait', text: T.text,
-    pic: '<div class="mech-pic trait"><div class="tk"><b class="tl">' + dot + '<b class="lbl">' + T.name + '</b></b></div><div class="tp">' + T.items.map(e => '<span>' + e + '</span>').join('') + '</div></div>' };
+// Карточка признака — по категории-признаку, которая действительно стоит в уровне L (PRT-25, Андрей 30.11: «в туторе мы говорим RED, а по
+// факту Green»): имя, пояснение и три картинки-примера — из уровня (самые «образцовые» по GAME.traits.example, как первый ход с признаком);
+// нет уровня или признака — образец GAME.traitsCard. text у GAME.traitsCard — строка или функция (ИМЯ, ключ).
+function traitsMech(L){
+  const T = GAME.traitsCard, key = (L && (L.catKeys || []).find(k => GAME.traits.is(k))) || null, c = key ? L.catKeys.indexOf(key) : -1;
+  let k = T.key, name = T.name, items = T.items;
+  if (c >= 0){
+    const ex = GAME.traits.example || (() => 0), seen = new Set();
+    const pics = L.tiles.filter(t => t.kind === 'word' && t.cat === c && t.emoji && !seen.has(t.emoji) && seen.add(t.emoji))
+      .sort((a, b) => ex(b.emoji) - ex(a.emoji) || a.id - b.id).map(t => t.emoji);
+    k = key; name = L.catNames[c].toUpperCase(); if (pics.length >= 3) items = pics.slice(0, 3);
+  }
+  const ic = GAME.traits.icon(k), text = typeof T.text === 'function' ? T.text(name, k) : T.text;
+  return { title: T.title, tag: 'trait', text, key: k, name, items,
+    pic: '<div class="mech-pic trait"><div class="tk">' + ticketLabel(ic, '<b class="lbl">' + htmlEsc(name) + '</b>') + '</div><div class="tp">' + items.map(e => '<span>' + e + '</span>').join('') + '</div></div>' };
 }
+if (GAME.traitsCard) MECHS.traits = traitsMech(null);
 function introFor(s){ return s && !G.built ? introKey(s.L.spec, s.L.catKeys, G.save.seen, GAME.traits && GAME.traits.is) : null; }
 // Вход в игровой экран: сначала карточка «Новое», если у уровня есть не виденная механика.
 function enterGame(){ const k = introFor(G.s); if (k) goto('newmech', k); else gameIn(); }
@@ -88082,11 +88235,8 @@ function winCam(top, bottom, cap){
   const gh = $('game').getBoundingClientRect().height || 1, lim = gh * (cap || 0.4);
   const b = Math.max(0, Math.min(lim, bottom || 0)), t = Math.max(0, Math.min(lim - b, top || 0)), z1 = (gh - t - b) / gh;
   const mpp = 2 * Math.tan(CFG.FOV * Math.PI / 360) * V.dist / gh;
-  let y1 = V.yaw0;
-  while (y1 - V.yaw > Math.PI) y1 -= Math.PI * 2;
-  while (y1 - V.yaw < -Math.PI) y1 += Math.PI * 2;
   const ms = REDUCED ? 1 : UI_CFG.WIN_CAM_MS;
-  V.spin = null; V.tween = { t: now(), y0: V.yaw, p0: V.pitch, y1, p1: V.pitch0, ms, name: 'winCam' };
+  V.spin = null; V.tween = { t: now(), q0: V.q.clone(), q1: V.q0.clone(), ms, name: 'winCam' };
   V.camTw = { t: now(), ms, z0: V.zoom, z1, pan0: V.pan.slice(), pan1: [0, -((t - b) / 2) * mpp / z1], piv0: V.piv.clone(), piv1: new THREE.Vector3(), name: 'winCamZoom' };
   log('fx.start', 'winCam', 'zoom=' + z1.toFixed(2) + ' below=' + Math.round(t) + 'px above=' + Math.round(b) + 'px');
 }
@@ -88198,8 +88348,7 @@ cv.addEventListener('pointerdown', (e) => {
     return;
   }
   if (touches.size > 2) return;
-  down = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, lt: now(), moved: false, vy: 0, vp: 0, t0: now(), hold: -1, loupe: false,
-    flip: Math.cos(V.pitch) < 0 ? -1 : 1 };   // фигура перевёрнута (PITCH_FREE) — горизонтальный жест крутит в обратную сторону, чтобы поверхность шла за пальцем; знак — на весь жест
+  down = { id: e.pointerId, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, lt: now(), moved: false, wx: 0, wy: 0, t0: now(), hold: -1, loupe: false };   // wx, wy — угловая скорость вокруг осей экрана, рад/с
   G.winkAfter = null;
   if (V.spin){ V.spin = null; stickerUpdate('catch'); }   // поймали инерцию — подписи по ракурсу, где фигура остановилась
   if (V.tween){ V.tween = null; stickerUpdate('cut'); }   // доворот прерван пальцем — подписи по ракурсу, где он остановился
@@ -88224,9 +88373,9 @@ cv.addEventListener('pointermove', (e) => {
   }
   if (!down.moved) return;
   const dx = e.clientX - down.lx, dy = e.clientY - down.ly, t = now(), dt = Math.max(1, t - down.lt);
-  V.yaw += down.flip * dx * CFG.DRAG_RAD_PER_PX; V.pitch = clampPitch(V.pitch + dy * CFG.DRAG_RAD_PER_PX);
-  down.vy = down.vy * 0.5 + (down.flip * dx * CFG.DRAG_RAD_PER_PX / dt * 1000) * 0.5;
-  down.vp = down.vp * 0.5 + (dy * CFG.DRAG_RAD_PER_PX / dt * 1000) * 0.5;
+  dragTurn(V.q, dx, dy);                                   // трекбол: вокруг осей экрана, знак от положения фигуры не зависит
+  down.wx = down.wx * 0.5 + (dy * CFG.DRAG_RAD_PER_PX / dt * 1000) * 0.5;
+  down.wy = down.wy * 0.5 + (dx * CFG.DRAG_RAD_PER_PX / dt * 1000) * 0.5;
   down.lx = e.clientX; down.ly = e.clientY; down.lt = t;
 });
 function onUp(e){
@@ -88244,10 +88393,10 @@ function onUp(e){
   if (d.loupe){ Loupe.hide(d.moved ? 'drag' : 'release'); if (!d.moved){ log('input', 'loupe.release', 'tile=' + d.hold + ' ms=' + Math.round(now() - d.t0)); return; } }   // после лупы — не ход
   if (!d.moved) log('input', 'up', 'ms=' + Math.round(now() - d.t0) + (d.hold >= 0 ? ' tile=' + d.hold : ''));   // длительность касания: тап или лупа (урок tap-hold-gap)
   if (d.moved){
-    if (now() - d.lt < 80) V.spin = { t: now(), yaw: V.yaw, pitch: V.pitch, vy: d.vy, vp: d.vp };
+    if (now() - d.lt < 80) V.spin = { t: now(), q: V.q.clone(), wx: d.wx, wy: d.wy };
     log('input', 'spin');
     const K = CFG.INERTIA_K, S = V.spin;                   // подписи сверху — по ракурсу, где инерция остановится (U11)
-    stickerUpdate('drag', S ? S.yaw + S.vy / K : V.yaw, S ? clampPitch(S.pitch + S.vp / K) : V.pitch);
+    stickerUpdate('drag', S ? screenTurn(S.q, S.wx, S.wy, Math.hypot(S.wx, S.wy) / K, new THREE.Quaternion()) : V.q);
     return;
   }
   if (e.type === 'pointercancel') return;
@@ -88280,8 +88429,8 @@ document.addEventListener('keydown', (e) => {          // дубли на кла
   if (e.key === 'h') useHint(); if (e.key === 'g') useMagnet();
   if (e.key === 'b' && G.s){ const m = smartPick(G.s); if (m >= 0) tapTile(m); }
   if (e.key === 'r') startLevel(G.s ? G.s.li : 0, false, G.demo, G.built); if (e.key === 'm') goto('menu');
-  if (e.key === 'ArrowLeft') V.yaw -= 0.3; if (e.key === 'ArrowRight') V.yaw += 0.3;
-  if (e.key === 'ArrowUp') V.pitch = clampPitch(V.pitch - 0.3); if (e.key === 'ArrowDown') V.pitch = clampPitch(V.pitch + 0.3);
+  if (e.key === 'ArrowLeft') screenTurn(V.q, 0, 1, -0.3); if (e.key === 'ArrowRight') screenTurn(V.q, 0, 1, 0.3);   // как жест пальцем (трекбол)
+  if (e.key === 'ArrowUp') screenTurn(V.q, 1, 0, -0.3); if (e.key === 'ArrowDown') screenTurn(V.q, 1, 0, 0.3);
   if (/^Arrow/.test(e.key)) stickerUpdate('key');
 });
 
@@ -88418,9 +88567,12 @@ window[GAME.hook] = {
   // рука: где кончик пальца (координаты #frame; над кубиком — handPoint, ниже центра), что показывает, видна ли; dim — приглушение (доля) и цель
   hand(){ const p = Pointer.cur(); return { on: Pointer.on, mode: p && p.mode, tile: p ? p.id : -1, why: p && p.why, kind: p === Pointer.swipe ? 'swipe' : p === Pointer.flash ? 'flash' : p ? 'base' : null,
     at: p && p.id >= 0 ? handPoint(p.id) : p ? { x: p.x, y: p.y } : null, pulse: V.pulse && now() < V.pulse.until ? [...V.pulse.ids] : null, slots: { base: !!Pointer.base, flash: !!Pointer.flash, swipe: !!Pointer.swipe }, dim: +dimAmt(now()).toFixed(2), dimId: V.dimId, guide: G.guide, hint: V.hint && { id: V.hint.id, kind: V.hint.kind } }; },
-  rotate(yaw, pitch){ V.yaw = yaw; V.pitch = clampPitch(pitch); V.spin = null; stickerUpdate('hook', V.yaw, V.pitch, true); return [V.yaw, V.pitch]; },
+  // ракурс (yaw, pitch) без крена; roll — ещё крен вокруг оси взгляда, рад (фигура набок). → [yaw, pitch] ближайшего ракурса без крена
+  rotate(yaw, pitch, roll){ viewQ(yaw, pitch, V.q); if (roll) V.q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), roll));
+    V.spin = null; V.tween = null; stickerUpdate('hook', V.q, true); const c = yawPitchOf(V.q); return [c.yaw, c.pitch]; },
+  view(q){ if (q) { V.q.fromArray(q).normalize(); V.spin = null; V.tween = null; stickerUpdate('hook', V.q, true); } return V.q.toArray().map(x => +x.toFixed(5)); },   // вид-кватернион [x, y, z, w]
   // камера (задача 13): ракурс, масштаб, сдвиг щипком, центр вращения, поворот стоя, верхи подписей верх/низ
-  cam(){ return { yaw: +V.yaw.toFixed(3), pitch: +V.pitch.toFixed(3), zoom: +V.zoom.toFixed(3), zoomFit: +V.zoomFit.toFixed(3), pan: V.pan.map(x => +x.toFixed(3)), piv: V.piv.toArray().map(x => +x.toFixed(2)),
+  cam(){ return { yaw: +V.yaw.toFixed(3), pitch: +V.pitch.toFixed(3), q: V.q.toArray().map(x => +x.toFixed(4)), zoom: +V.zoom.toFixed(3), zoomFit: +V.zoomFit.toFixed(3), frameK: +(V.frameK || 1).toFixed(3), pan: V.pan.map(x => +x.toFixed(3)), piv: V.piv.toArray().map(x => +x.toFixed(2)),
     upright: V.preM.map(r => r.join(',')).join(';'), stick: V.stick, tween: !!V.tween, camTw: !!V.camTw, fade: !!V.stickFade, rot: !!V.stickRot }; },
   drive(sec){ const end = now() + sec * 1000; let n = 0; while (now() < end && n < 100000){ step(); n++; } return this.state(); },
   speed(x){ G.timeScale = x || 1; return G.timeScale; },
@@ -88481,7 +88633,7 @@ async function warmChain(li){
   ds.setProperty('--win-breathe', UI_CFG.WIN_BREATHE); ds.setProperty('--win-breathe-ms', UI_CFG.WIN_BREATHE_MS + 'ms');
   ds.setProperty('--magnet-swing', UI_CFG.MAGNET_SWING_MS + 'ms'); ds.setProperty('--badge-pop', UI_CFG.BADGE_POP); ds.setProperty('--badge-pop-ms', UI_CFG.BADGE_POP_MS + 'ms');
   ds.setProperty('--map-node', UI_CFG.MAP_NODE_PX + 'px'); ds.setProperty('--hand-w', UI_CFG.HAND_W + 'px'); ds.setProperty('--hand-ring', UI_CFG.HAND_RING_PX + 'px');
-  ds.setProperty('--trait-dot', UI_CFG.TRAIT_DOT_PX + 'px'); ds.setProperty('--trait-emo', UI_CFG.TRAIT_EMO_PX + 'px'); ds.setProperty('--trait-gap', UI_CFG.TRAIT_GAP_PX + 'px'); ds.setProperty('--hand-hx', UI_CFG.HAND_TIP[0] * hk + 'px'); ds.setProperty('--hand-hy', UI_CFG.HAND_TIP[1] * hk + 'px');
+  ds.setProperty('--trait-dot', UI_CFG.TRAIT_DOT_PX + 'px'); ds.setProperty('--trait-du', UI_CFG.TRAIT_DOT_UNDER_PX + 'px'); ds.setProperty('--trait-du-gap', UI_CFG.TRAIT_DOT_UNDER_GAP + 'px'); ds.setProperty('--trait-emo', UI_CFG.TRAIT_EMO_PX + 'px'); ds.setProperty('--trait-gap', UI_CFG.TRAIT_GAP_PX + 'px'); ds.setProperty('--hand-hx', UI_CFG.HAND_TIP[0] * hk + 'px'); ds.setProperty('--hand-hy', UI_CFG.HAND_TIP[1] * hk + 'px');
   let h = '';
   /* DEV */
   const qd = new URLSearchParams(location.search).get('day'); if (qd && /^\d{4}-\d{2}-\d{2}$/.test(qd)){ G.dayOverride = qd; log('event', 'day.override', qd); }   // QA: ?day=YYYY-MM-DD
